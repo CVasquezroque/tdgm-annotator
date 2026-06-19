@@ -103,6 +103,59 @@ export interface AnnotationSession {
   local_video_notice_ack: boolean
 }
 
+export type ClinicalEvaluationStatus = 'pending' | 'in_progress' | 'completed'
+
+export type ClinicalReviewStatus = 'not_required' | 'requested' | 'in_review' | 'completed'
+
+export type ClinicalConfidenceLevel = 'single_evaluator' | 'multi_evaluator'
+
+export type ClinicalFinalStatus = 'pending' | 'usable' | 'not_usable'
+
+export type ClinicalCriterionScore = 'meets' | 'does_not_meet' | 'not_evaluable'
+
+export type RepetitionKind = 'practice' | 'trial1' | 'trial2' | 'extra'
+
+export interface ClinicalCriterionRating {
+  criterion_id: string
+  score: ClinicalCriterionScore
+  evidence_time_sec: number | null
+  evidence_frame: number | null
+}
+
+export interface ClinicalAttemptEvaluation {
+  attempt_id: string
+  segment_id: string
+  action: ActionId
+  repetition_id: string
+  repetition_kind: RepetitionKind
+  score: number
+  max_score: number
+  result: 'meets' | 'does_not_meet' | 'not_evaluable'
+  ratings: ClinicalCriterionRating[]
+  updated_at?: unknown
+}
+
+export interface ClinicalEvaluation {
+  evaluation_id: string
+  session_id: string
+  video_code: string
+  video_filename: string
+  annotator_uid: string
+  annotator_code: string
+  evaluator_uid: string
+  evaluator_code: string
+  clinical_status: ClinicalEvaluationStatus
+  review_status: ClinicalReviewStatus
+  confidence_level: ClinicalConfidenceLevel
+  final_status: ClinicalFinalStatus
+  attempts: ClinicalAttemptEvaluation[]
+  created_at?: unknown
+  updated_at?: unknown
+  completed_at?: unknown | null
+  review_requested_at?: unknown | null
+  app_version: string
+}
+
 export interface AnnotationSegment {
   segment_id: string
   session_id: string
@@ -144,4 +197,3 @@ export interface AnnotationSessionExportMeta {
   appVersion: string
   project: 'DIANA'
 }
-

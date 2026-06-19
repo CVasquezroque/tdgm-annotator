@@ -109,7 +109,7 @@ export function ExportPanel({ uid, videoMeta, session, segments, canExportAll }:
         {canExportAll && (
           <>
             <button className="secondary" onClick={() => void exportFirestoreSegments()}>
-              Segmentos enviados
+              Todos los segmentos enviados
             </button>
             <button className="secondary" onClick={() => void exportConsolidated()}>
               Consolidado enviados

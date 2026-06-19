@@ -395,5 +395,55 @@ service cloud.firestore {
           && existingParentSession().status in ["draft", "returned"]
         );
     }
+
+    match /clinical_evaluations/{evaluationId} {
+      function validClinicalEvaluationKeys() {
+        return request.resource.data.keys().hasOnly([
+          "evaluation_id",
+          "session_id",
+          "video_code",
+          "video_filename",
+          "annotator_uid",
+          "annotator_code",
+          "evaluator_uid",
+          "evaluator_code",
+          "clinical_status",
+          "review_status",
+          "confidence_level",
+          "final_status",
+          "attempts",
+          "created_at",
+          "updated_at",
+          "completed_at",
+          "review_requested_at",
+          "app_version"
+        ]);
+      }
+
+      function parentSession() {
+        return get(/databases/$(database)/documents/annotation_sessions/$(request.resource.data.session_id)).data;
+      }
+
+      function validClinicalEvaluationIdentity() {
+        return request.resource.data.evaluation_id == evaluationId
+          && request.resource.data.session_id == evaluationId
+          && request.resource.data.session_id == parentSession().session_id
+          && request.resource.data.video_code == parentSession().video_code
+          && request.resource.data.video_filename == parentSession().video_filename
+          && request.resource.data.annotator_uid == parentSession().annotator_uid
+          && request.resource.data.annotator_code == parentSession().annotator_code
+          && request.resource.data.evaluator_uid == request.auth.uid
+          && request.resource.data.clinical_status in ["pending", "in_progress", "completed"]
+          && request.resource.data.review_status in ["not_required", "requested", "in_review", "completed"]
+          && request.resource.data.confidence_level in ["single_evaluator", "multi_evaluator"]
+          && request.resource.data.final_status in ["pending", "usable", "not_usable"];
+      }
+
+      allow read: if isReviewer() || isSupervisor();
+      allow create, update: if isReviewer()
+        && validClinicalEvaluationKeys()
+        && validClinicalEvaluationIdentity();
+      allow delete: if isAdmin();
+    }
   }
 }

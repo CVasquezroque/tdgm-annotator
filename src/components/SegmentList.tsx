@@ -24,18 +24,18 @@ export function SegmentList({
   allowDelete = true,
 }: Props) {
   if (segments.length === 0) {
-    return <div className="segment-empty">No hay segmentos aun.</div>
+    return <div className="segment-empty">No hay segmentos aún.</div>
   }
 
   return (
     <table className="segment-table">
       <thead>
         <tr>
-          <th>Accion</th>
+          <th>Acción</th>
           <th>Inicio</th>
           <th>Fin</th>
-          <th>Duracion</th>
-          <th>Repeticion</th>
+          <th>Duración</th>
+          <th>Repetición</th>
           <th>Anotador</th>
           <th>Notas</th>
           <th />

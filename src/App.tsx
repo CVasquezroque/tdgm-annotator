@@ -18,6 +18,8 @@ import { ReviewerSessionsPanel } from './components/ReviewerSessionsPanel'
 import { AdminUsersPanel } from './components/AdminUsersPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { DashboardPanel } from './components/DashboardPanel'
+import { ClinicalEvaluationPanel } from './components/ClinicalEvaluationPanel'
+import { SegmentCoverageMatrix } from './components/SegmentCoverageMatrix'
 import type { ActionId, AnnotationSession, Segment, VideoMeta } from './types'
 import { TGMD_ACTIONS } from './constants/actions'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
@@ -29,7 +31,7 @@ import { codedFilenameFromFile } from './utils/video'
 import { useAuth } from './hooks/useAuth'
 import { updateOwnSafeProfile } from './services/userProfiles'
 
-type WorkspaceView = 'annotate' | 'sessions' | 'dashboard' | 'exports' | 'review' | 'users'
+type WorkspaceView = 'annotate' | 'clinical' | 'sessions' | 'dashboard' | 'exports' | 'review' | 'users'
 
 const EXPANDED_VIEW_PREFERENCE = 'tgdm-pref:expanded-view'
 const POSE_SUMMARY_PREFERENCE = 'tgdm-pref:pose-summary'
@@ -125,37 +127,40 @@ function App() {
 
   const availableViews = useMemo(() => {
     const views: Array<{ id: WorkspaceView; label: string }> = [
-      { id: 'annotate', label: 'Anotar' },
+      { id: 'annotate', label: 'Segmentar videos' },
+    ]
+    if (canReview) views.push({ id: 'clinical', label: 'Evaluar TGMD-3' })
+    views.push(
       { id: 'sessions', label: 'Mis anotaciones' },
       { id: 'dashboard', label: 'Dashboard' },
       { id: 'exports', label: 'Exportar' },
-    ]
-    if (canReview) views.push({ id: 'review', label: 'Revision' })
+    )
+    if (canReview) views.push({ id: 'review', label: 'Revisión' })
     if (canManageUsers) views.push({ id: 'users', label: 'Usuarios' })
     return views
   }, [canManageUsers, canReview])
 
   const annotationReadiness = (() => {
     if (!videoMeta) return 'Carga un video local para iniciar.'
-    if (!annotatorCode) return 'Codigo de anotador pendiente. Contacta al administrador.'
+    if (!annotatorCode) return 'Código de anotador pendiente. Contacta al administrador.'
     if (sessionState.loading) return 'Guardando cambios.'
     if (sessionState.error) return 'No se pudo guardar.'
-    if (sessionMatchesCode && session?.status === 'submitted') return 'Enviada para revision'
+    if (sessionMatchesCode && session?.status === 'submitted') return 'Segmentación enviada'
     if (sessionMatchesCode && session?.status === 'reviewed') return 'Revisada'
-    if (sessionMatchesCode && session?.status === 'returned') return 'Devuelta para correccion'
-    if (sessionMatchesCode && session?.status === 'locked') return 'Bloqueada despues de revision'
+    if (sessionMatchesCode && session?.status === 'returned') return 'Devuelta para corrección'
+    if (sessionMatchesCode && session?.status === 'locked') return 'Bloqueada después de revisión'
     if (sessionMatchesCode) return 'Lista para anotar'
     return 'Carga un video para iniciar.'
   })()
 
   const getAnnotationBlockMessage = (needsStart = false) => {
     if (!videoSrc) return 'Carga un video para iniciar.'
-    if (!annotatorCode) return 'Codigo de anotador pendiente. Contacta al administrador.'
+    if (!annotatorCode) return 'Código de anotador pendiente. Contacta al administrador.'
     if (sessionState.loading) return 'Guardando cambios.'
     if (sessionState.error) return 'No se pudo guardar.'
     if (!sessionMatchesCode) return 'Carga un video para iniciar.'
-    if (!editable) return 'Esta anotacion no se puede editar.'
-    if (!selectedAction) return 'Selecciona una accion.'
+    if (!editable) return 'Esta segmentación no se puede editar.'
+    if (!selectedAction) return 'Selecciona una acción.'
     if (needsStart && pendingStart === null) return 'Marca el inicio primero.'
     return null
   }
@@ -248,7 +253,7 @@ function App() {
     setIsVideoLoading(true)
     setDuration(0)
     resetAnnotationState()
-    setStatus('Video local cargado. Preparando anotacion...')
+    setStatus('Video local cargado. Preparando segmentación...')
     setIsPlaying(false)
     setCurrentTime(0)
     setShowFormModal(false)
@@ -300,7 +305,7 @@ function App() {
     const start = pendingStart
     const action = selectedAction
     if (start === null || !action) {
-      setMarkError(start === null ? 'Marca el inicio primero.' : 'Selecciona una accion.')
+      setMarkError(start === null ? 'Marca el inicio primero.' : 'Selecciona una acción.')
       return
     }
     setMarkError(null)
@@ -540,7 +545,7 @@ function App() {
     return (
       <div className="auth-shell">
         <div className="login-card">
-          <p>Cargando sesion...</p>
+          <p>Cargando sesión...</p>
         </div>
       </div>
     )
@@ -580,7 +585,7 @@ function App() {
           <img className="brand-logo" src="/logo.png" alt="DIANA logo" />
           <div className="brand-text">
             <h1>DIANA Annotation Tool</h1>
-            <p>Plataforma web para segmentacion TGMD-3.</p>
+            <p>Plataforma web para segmentación TGMD-3.</p>
           </div>
         </div>
         <div className="header-actions">
@@ -605,14 +610,14 @@ function App() {
                   Rol <strong>{roleLabel}</strong>
                 </span>
                 <span>
-                  Codigo <strong>{annotatorCodeLabel}</strong>
+                  Código <strong>{annotatorCodeLabel}</strong>
                 </span>
               </div>
               <button className="ghost" role="menuitem" onClick={openProfileEditor}>
                 Editar perfil
               </button>
               <button className="ghost" role="menuitem" onClick={() => void logout()}>
-                Cerrar sesion
+                Cerrar sesión
               </button>
             </div>
           </details>
@@ -637,9 +642,9 @@ function App() {
           <section className="workspace-toolbar annotation-toolbar" aria-label="Controles principales">
             <VideoLoader onVideoSelected={handleVideoSelected} />
             <div className="privacy-inline">
-              El video permanece en este dispositivo. No se sube a ningun servidor.
+              El video permanece en este dispositivo. No se sube a ningún servidor.
             </div>
-            <div className="annotation-preferences" aria-label="Preferencias de visualizacion">
+            <div className="annotation-preferences" aria-label="Preferencias de visualización">
               <label className="preference-check">
                 <input
                   type="checkbox"
@@ -686,7 +691,7 @@ function App() {
                 <strong>Estado:</strong> {annotationReadiness}
               </div>
               <div>
-                <strong>Duracion:</strong> {formatTime(duration)}
+                <strong>Duración:</strong> {formatTime(duration)}
               </div>
             </div>
           )}
@@ -710,7 +715,7 @@ function App() {
               onPlayStateChange={(playing) => setIsPlaying(playing)}
             />
           )}
-          {showFormModal && <div className="player-shell placeholder">Video en el modal de anotacion</div>}
+          {showFormModal && <div className="player-shell placeholder">Video en el modal de segmentación</div>}
           <PlaybackControls
             isPlaying={isPlaying}
             currentTime={currentTime}
@@ -746,13 +751,13 @@ function App() {
               disabled={!canSubmitSession}
               onClick={() =>
                 void sessionState.submit().then(() => {
-                  setStatus('Anotacion enviada para revision.')
+                  setStatus('Segmentación finalizada. Disponible en Evaluar TGMD-3.')
                 }).catch(() => {
-                  setStatus('No se pudo enviar. Revisa tu conexion o permisos.')
+                  setStatus('No se pudo finalizar. Revisa tu conexión o permisos.')
                 })
               }
             >
-              Enviar a revision
+              Finalizar segmentación
             </button>
           </div>
           <div className="marker-row">
@@ -781,13 +786,13 @@ function App() {
             <div className="action-selector">
               <img className="icon icon-tag" src="/icon-tag.png" alt="" />
               <label>
-                Accion a anotar
+                Acción TGMD-3
                 <select
                   value={selectedAction || ''}
                   disabled={!canUseAnnotationControls}
                   onChange={(e) => selectAction(e.target.value as ActionId | '')}
                 >
-                  <option value="">Escoge una accion</option>
+                  <option value="">Escoge una acción</option>
                   {TGMD_ACTIONS.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.label}
@@ -826,6 +831,7 @@ function App() {
               />
             </div>
           </div>
+          <SegmentCoverageMatrix segments={segments} onSelect={(segment) => handleSeek(segment.startSec)} />
         </section>
           </main>
         </div>
@@ -834,6 +840,7 @@ function App() {
       {activeView !== 'annotate' && (
         <main className={`management-view view-shell management-${activeView}`}>
           {activeView === 'sessions' && <MySessionsPanel uid={user.uid} onOpenSession={handleOpenStoredSession} />}
+          {activeView === 'clinical' && canReview && profile && <ClinicalEvaluationPanel profile={profile} />}
           {activeView === 'dashboard' && <DashboardPanel uid={user.uid} canReadAll={canReview} />}
           {activeView === 'exports' && (
             <ExportPanel uid={user.uid} videoMeta={videoMeta} session={session} segments={segments} canExportAll={canReview} />
@@ -935,8 +942,8 @@ function App() {
               </div>
               <div className="dialog-right">
                 <div className="panel-header">
-                  <h3>Formulario de anotacion</h3>
-                  <span className="video-id">Anotacion local</span>
+                  <h3>Formulario de segmentación</h3>
+                  <span className="video-id">Segmentación local</span>
                 </div>
                 {draft ? (
                   <AnnotationForm
@@ -967,7 +974,7 @@ function App() {
                   />
                 ) : (
                   <p className="placeholder-text">
-                    Marca un inicio y un fin (o edita un segmento) para rellenar los datos de TGMD-3.
+                    Marca un inicio y un fin (o edita un segmento) para registrar los datos de TGMD-3.
                   </p>
                 )}
               </div>
@@ -1018,7 +1025,7 @@ function App() {
             </label>
             <div className="profile-readonly-grid">
               <div>
-                <span>Codigo anotador</span>
+                <span>Código anotador</span>
                 <strong>{annotatorCode || 'pendiente'}</strong>
               </div>
               <div>
